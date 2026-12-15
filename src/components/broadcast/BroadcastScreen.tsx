@@ -896,23 +896,44 @@ export function BroadcastScreen() {
     : SUGGESTED_VIDEOS.map((item) => item.id);
   const embedUrl = videoSource
     ? getYouTubeEmbedUrl(videoSource, {
-        muted: false,
+        muted: true,
         autoplay: true,
+        controls: false,
         ...(playlistIds ? { playlistIds } : {}),
       })
     : null;
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
 
-  // PURE FULL-SCREEN YOUTUBE MODE (no overlays, no settings, just video on TV)
+  useEffect(() => {
+    if (!showFullScreenYouTube) return;
+    const unmuteOnGesture = () => {
+      ytIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "command", func: "unMute", args: [] }),
+        "*",
+      );
+      window.removeEventListener("pointerdown", unmuteOnGesture);
+      window.removeEventListener("keydown", unmuteOnGesture);
+    };
+    window.addEventListener("pointerdown", unmuteOnGesture, { passive: true });
+    window.addEventListener("keydown", unmuteOnGesture, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", unmuteOnGesture);
+      window.removeEventListener("keydown", unmuteOnGesture);
+    };
+  }, [showFullScreenYouTube, embedUrl]);
+
+  // PURE FULL-SCREEN YOUTUBE MODE (no controls, auto-starts immediately, just video on TV)
   if (showFullScreenYouTube && embedUrl) {
     return (
-      <div className="fixed inset-0 bg-black">
+      <div className="fixed inset-0 overflow-hidden bg-black">
         <iframe
+          ref={ytIframeRef}
           key={embedUrl}
           src={embedUrl}
           title="Royal Zodiac TV"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
-          className="h-full w-full border-0"
+          className="pointer-events-none h-full w-full scale-[1.01] border-0"
         />
         {/* Subtle auto-hiding corner controls for testing & fullscreen */}
         <div

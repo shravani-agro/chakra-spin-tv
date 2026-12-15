@@ -126,14 +126,18 @@ export function getYouTubeVideoId(value: string) {
 
 export function getYouTubeEmbedUrl(
   value: string,
-  options?: { muted?: boolean; autoplay?: boolean; playlistIds?: string[] },
+  options?: { muted?: boolean; autoplay?: boolean; controls?: boolean; playlistIds?: string[] },
 ) {
   const id = getYouTubeVideoId(value);
   if (!id) return null;
   const params = new URLSearchParams({
-    controls: "1",
+    controls: options?.controls === false ? "0" : "1",
     rel: "0",
     playsinline: "1",
+    modestbranding: "1",
+    iv_load_policy: "3",
+    disablekb: options?.controls === false ? "1" : "0",
+    enablejsapi: "1",
     mute: options?.muted === false ? "0" : "1",
     autoplay: options?.autoplay ? "1" : "0",
     loop: "1",
