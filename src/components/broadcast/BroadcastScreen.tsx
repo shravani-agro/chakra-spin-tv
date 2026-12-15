@@ -1,4 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  FocusContext,
+  init as initSpatialNavigation,
+  useFocusable,
+} from "@noriginmedia/norigin-spatial-navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Calendar,
@@ -770,7 +775,143 @@ function HistoryPanel({
   );
 }
 
+let spatialNavInitialized = false;
+
+function ensureSpatialNav() {
+  if (typeof window === "undefined" || spatialNavInitialized) return;
+  initSpatialNavigation({ debug: false, visualDebug: false });
+  spatialNavInitialized = true;
+}
+
+function TvFocusableButton({
+  focusKey,
+  onPress,
+  className = "",
+  ariaLabel,
+  children,
+}: {
+  focusKey: string;
+  onPress: () => void;
+  className?: string;
+  ariaLabel?: string;
+  children: React.ReactNode;
+}) {
+  const { ref, focused } = useFocusable({
+    focusKey,
+    onEnterPress: () => onPress(),
+  });
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={ariaLabel}
+      onClick={onPress}
+      data-tv-focused={focused ? "true" : "false"}
+      className={`${className} transition-all ${
+        focused ? "scale-105 ring-3 ring-[#fff4cf] shadow-[0_0_22px_rgba(255,215,120,0.9)]" : ""
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function TvControlsBar({
+  visible,
+  testingAnimation,
+  onToggleTest,
+  onFullscreen,
+  muted,
+  onToggleSound,
+  volume,
+  onVolumeChange,
+  showAudio = false,
+  className = "",
+}: {
+  visible: boolean;
+  testingAnimation: boolean;
+  onToggleTest: () => void;
+  onFullscreen: () => void;
+  muted?: boolean;
+  onToggleSound?: () => void;
+  volume?: number;
+  onVolumeChange?: (val: number) => void;
+  showAudio?: boolean;
+  className?: string;
+}) {
+  const { ref, focusKey, focusSelf } = useFocusable({
+    focusKey: "TV_CONTROLS",
+    trackChildren: true,
+    preferredChildFocusKey: "TV_TEST_BTN",
+  });
+
+  useEffect(() => {
+    focusSelf();
+  }, [focusSelf, showAudio, testingAnimation]);
+
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <div
+        ref={ref}
+        className={`flex items-center gap-2 rounded-full border border-gold/60 bg-burgundy/90 px-3 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.7)] backdrop-blur-md transition-opacity duration-500 ${
+          visible ? "opacity-100" : "pointer-events-none opacity-0"
+        } ${className}`}
+      >
+        <TvFocusableButton
+          focusKey="TV_TEST_BTN"
+          onPress={onToggleTest}
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold tracking-[0.16em] ${
+            testingAnimation ? "bg-destructive text-ivory" : "gold-border text-gold hover:brightness-125"
+          }`}
+        >
+          {testingAnimation ? (
+            <>
+              <Square className="h-3.5 w-3.5 fill-current" /> EXIT TEST
+            </>
+          ) : (
+            <>
+              <Play className="h-3.5 w-3.5 fill-current" /> TEST ANIMATION
+            </>
+          )}
+        </TvFocusableButton>
+        {showAudio && onToggleSound && (
+          <TvFocusableButton
+            focusKey="TV_SOUND_BTN"
+            ariaLabel={muted ? "Enable sound" : "Mute sound"}
+            onPress={onToggleSound}
+            className="grid h-9 w-9 place-items-center rounded-full gold-border text-gold hover:brightness-125"
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </TvFocusableButton>
+        )}
+        {showAudio && onVolumeChange && (
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={muted ? 0 : (volume ?? 0.85)}
+            aria-label="Broadcast volume"
+            onChange={(event) => onVolumeChange(Number(event.target.value))}
+            className="w-24 accent-[#f3d27a]"
+          />
+        )}
+        <TvFocusableButton
+          focusKey="TV_FULLSCREEN_BTN"
+          ariaLabel="Fullscreen"
+          onPress={onFullscreen}
+          className="grid h-9 w-9 place-items-center rounded-full gold-border text-gold hover:brightness-125"
+        >
+          <Maximize className="h-4 w-4" />
+        </TvFocusableButton>
+      </div>
+    </FocusContext.Provider>
+  );
+}
+
 export function BroadcastScreen() {
+  ensureSpatialNav();
   const scale = useScale();
   const portrait = usePortraitLayout();
   const controlsVisible = useIdleControls();
@@ -935,28 +1076,14 @@ export function BroadcastScreen() {
           allowFullScreen
           className="pointer-events-none h-full w-full scale-[1.01] border-0"
         />
-        {/* Subtle auto-hiding corner controls for testing & fullscreen */}
-        <div
-          className={`fixed right-4 top-4 z-50 flex items-center gap-2 rounded-full border border-gold/50 bg-black/75 px-3 py-1.5 backdrop-blur-sm transition-opacity duration-500 ${
-            controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setTestingAnimation(true)}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wider text-gold hover:bg-white/10"
-          >
-            <Play className="h-3.5 w-3.5 fill-current" /> TEST ANIMATION
-          </button>
-          <button
-            type="button"
-            aria-label="Fullscreen"
-            onClick={toggleFullscreen}
-            className="grid h-8 w-8 place-items-center rounded-full text-gold hover:bg-white/10"
-          >
-            <Maximize className="h-4 w-4" />
-          </button>
-        </div>
+        {/* Subtle auto-hiding corner controls with TV D-pad spatial navigation */}
+        <TvControlsBar
+          visible={controlsVisible}
+          testingAnimation={testingAnimation}
+          onToggleTest={() => setTestingAnimation((v) => !v)}
+          onFullscreen={toggleFullscreen}
+          className="fixed right-4 top-4 z-50"
+        />
       </div>
     );
   }
@@ -1136,59 +1263,22 @@ export function BroadcastScreen() {
           </Panel>
         </header>
 
-        {/* AUTO-HIDING CORNER CONTROLS FOR TEST / VOLUME / FULLSCREEN */}
-        <div
-          className={`fixed right-10 bottom-8 z-50 flex items-center gap-3 rounded-full border border-gold/60 bg-burgundy/90 px-4 py-2 shadow-[0_8px_30px_rgba(0,0,0,0.7)] backdrop-blur-md transition-opacity duration-500 ${
-            controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setTestingAnimation((v) => !v)}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold tracking-[0.16em] transition ${
-              testingAnimation ? "bg-destructive text-ivory" : "gold-border text-gold hover:brightness-125"
-            }`}
-          >
-            {testingAnimation ? (
-              <>
-                <Square className="h-3.5 w-3.5 fill-current" /> EXIT TEST
-              </>
-            ) : (
-              <>
-                <Play className="h-3.5 w-3.5 fill-current" /> TEST ANIMATION
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            aria-label={muted ? "Enable sound" : "Mute sound"}
-            onClick={() => void toggleSound()}
-            className="grid h-9 w-9 place-items-center rounded-full gold-border text-gold hover:brightness-125"
-          >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={muted ? 0 : volume}
-            aria-label="Broadcast volume"
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              setVolume(next);
-              if (muted && next > 0) void toggleSound();
-            }}
-            className="w-24 accent-[#f3d27a]"
-          />
-          <button
-            aria-label="Fullscreen"
-            onClick={toggleFullscreen}
-            className="grid h-9 w-9 place-items-center rounded-full gold-border text-gold hover:brightness-125"
-          >
-            <Maximize className="h-4 w-4" />
-          </button>
-        </div>
+        {/* AUTO-HIDING CORNER CONTROLS WITH TV D-PAD SPATIAL NAVIGATION */}
+        <TvControlsBar
+          visible={controlsVisible}
+          testingAnimation={testingAnimation}
+          onToggleTest={() => setTestingAnimation((v) => !v)}
+          onFullscreen={toggleFullscreen}
+          showAudio
+          muted={muted}
+          onToggleSound={() => void toggleSound()}
+          volume={volume}
+          onVolumeChange={(next) => {
+            setVolume(next);
+            if (muted && next > 0) void toggleSound();
+          }}
+          className="fixed right-10 bottom-8 z-50"
+        />
 
         {/* FULL-HEIGHT MAIN STAGE */}
         <main className="absolute left-8 right-8 top-[136px] bottom-8">
