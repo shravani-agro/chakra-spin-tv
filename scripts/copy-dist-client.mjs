@@ -2,16 +2,31 @@ import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } fro
 import { join } from "node:path";
 
 const outputPublic = join(process.cwd(), ".output", "public");
+const netlifyDist = join(process.cwd(), "dist");
 const distClient = join(process.cwd(), "dist", "client");
 
-if (!existsSync(outputPublic)) {
-  console.error("Missing .output/public directory after vite build.");
+const sourceDir = existsSync(outputPublic)
+  ? outputPublic
+  : existsSync(join(netlifyDist, "assets"))
+    ? netlifyDist
+    : null;
+
+if (!sourceDir) {
+  console.error("Missing build output directory (.output/public or dist/assets) after vite build.");
   process.exit(1);
 }
 
 rmSync(distClient, { recursive: true, force: true });
 mkdirSync(distClient, { recursive: true });
-cpSync(outputPublic, distClient, { recursive: true });
+
+if (sourceDir === netlifyDist) {
+  for (const entry of readdirSync(netlifyDist)) {
+    if (entry === "client") continue;
+    cpSync(join(netlifyDist, entry), join(distClient, entry), { recursive: true });
+  }
+} else {
+  cpSync(sourceDir, distClient, { recursive: true });
+}
 
 const assetsDir = join(distClient, "assets");
 const assetFiles = existsSync(assetsDir) ? readdirSync(assetsDir) : [];
@@ -40,4 +55,4 @@ if (!existsSync(join(distClient, "index.html")) && entryJs) {
 }
 
 writeFileSync(join(distClient, "_redirects"), "/* /index.html 200\n", "utf8");
-console.log(`Prepared ${distClient} for static/Netlify deployment.`);
+console.log(`Prepared ${distClient} from ${sourceDir} for Netlify deployment.`);
