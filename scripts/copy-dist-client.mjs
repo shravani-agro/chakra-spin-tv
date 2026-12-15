@@ -54,5 +54,6 @@ if (!existsSync(join(distClient, "index.html")) && entryJs) {
   writeFileSync(join(distClient, "index.html"), html, "utf8");
 }
 
-writeFileSync(join(distClient, "_redirects"), "/* /index.html 200\n", "utf8");
+const fallbackTarget = existsSync(join(distClient, "_shell.html")) ? "/_shell.html" : "/index.html";
+writeFileSync(join(distClient, "_redirects"), `/* ${fallbackTarget} 200\n`, "utf8");
 console.log(`Prepared ${distClient} from ${sourceDir} for Netlify deployment.`);
