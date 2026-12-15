@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797229250728,
+      "tag": "0000_create_royal_zodiac_broadcast",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797229324682,
+      "tag": "0001_add_demo_countdown_state",
+      "breakpoints": true
+    }
+  ]
+}
