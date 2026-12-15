@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Clock,
   History,
-  LayoutDashboard,
   LogOut,
   Monitor,
   RefreshCw,
@@ -29,12 +28,11 @@ export const Route = createFileRoute("/admin")({
 });
 
 const NAV_ITEMS = [
-  { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { to: "/admin/results", label: "Release Result", icon: Send, exact: false },
-  { to: "/admin/sessions", label: "Sessions", icon: Clock, exact: false },
+  { to: "/admin", label: "Upload Result", icon: Send, exact: true },
   { to: "/admin/history", label: "History", icon: History, exact: false },
-  { to: "/admin/media", label: "Media", icon: Youtube, exact: false },
-  { to: "/admin/settings", label: "Display", icon: Monitor, exact: false },
+  { to: "/admin/sessions", label: "Sessions", icon: Clock, exact: false },
+  { to: "/admin/media", label: "YouTube", icon: Youtube, exact: false },
+  { to: "/admin/settings", label: "Settings", icon: Monitor, exact: false },
 ] as const;
 
 function AdminPage() {

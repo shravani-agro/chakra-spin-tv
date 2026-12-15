@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
   Edit3,
-  Eye,
   Play,
   Plus,
   Search,
@@ -204,6 +203,7 @@ export function ReleaseTab({
   const [ankFilter, setAnkFilter] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -218,6 +218,18 @@ export function ReleaseTab({
     });
   }, [ankFilter, query]);
 
+  const handleQueryChange = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 3);
+    setQuery(digits);
+    setConfirming(false);
+    setError(null);
+    if (digits.length === 3 && PATTI_LIST.includes(digits)) {
+      setSelected(digits);
+    } else if (digits.length < 3 && selected && !selected.includes(digits)) {
+      setSelected(null);
+    }
+  };
+
   const ank = selected ? calculateAnk(selected) : null;
 
   const publish = async () => {
@@ -227,9 +239,10 @@ export function ReleaseTab({
     try {
       await publishOpenResult({ data: { sessionId: target.id, patti: selected } });
       onNotice(
-        `Official Open Result ${selected}-${calculateAnk(selected)} published for ${formatIndiaTime(target.startsAt)}.`,
+        `Published ${selected}-${calculateAnk(selected)} for ${formatIndiaTime(target.startsAt)} IST.`,
       );
       setSelected(null);
+      setQuery("");
       setConfirming(false);
       onDone();
     } catch (publishError) {
@@ -240,160 +253,172 @@ export function ReleaseTab({
   };
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
-      <Card title="Release Open Result" subtitle="Pick from all 220 Patti. The Ank is calculated automatically.">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label>
-            <Label>Session</Label>
-            <select value={target?.id ?? ""} onChange={(event) => setSessionId(event.target.value)} className={fieldClass()}>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <Card
+        title="Upload Open Result"
+        subtitle="Type 3-digit Patti or tap from the list. Ank calculates automatically."
+      >
+        <div className="space-y-4">
+          <label className="block">
+            <Label>1. Session Time</Label>
+            <select
+              value={target?.id ?? ""}
+              onChange={(event) => setSessionId(event.target.value)}
+              className={`${fieldClass()} py-3 text-base font-medium`}
+            >
               {pending.length === 0 && <option value="">No pending session</option>}
               {pending.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {shortSession(item)} · {formatIndiaDate(item.startsAt)} {formatIndiaTime(item.startsAt)}
+                  {formatIndiaTime(item.startsAt)} IST · {formatIndiaDate(item.startsAt, false)} ({shortSession(item)})
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            <Label>Search Patti</Label>
+
+          <label className="block">
+            <Label>2. Enter or Search Patti</Label>
             <div className="relative mt-1">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
+              <Search className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-neutral-400" />
               <input
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="e.g. 123"
-                className="w-full rounded-lg border border-[#d8c9a8] bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[#c8952f]"
+                onChange={(event) => handleQueryChange(event.target.value)}
+                placeholder="Type 3 digits (e.g. 123)"
+                className="w-full rounded-xl border-2 border-[#d8c9a8] bg-white py-3 pl-11 pr-4 font-serif text-lg font-bold tracking-[0.2em] outline-none focus:border-[#3a0a0c]"
               />
             </div>
+            {query.length === 3 && !PATTI_LIST.includes(query) && (
+              <p className="mt-1.5 text-xs font-medium text-amber-700">
+                {query} is not in the official 220 Patti list. Pick a valid Patti below.
+              </p>
+            )}
           </label>
-        </div>
 
-        <div className="mt-4">
-          <Label>Filter by Ank</Label>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => setAnkFilter(null)}
-              className={`h-8 rounded-md px-2.5 text-xs font-semibold ${
-                ankFilter === null ? "bg-[#3a0a0c] text-[#f7e6c4]" : "border border-[#e0d2b6] bg-white"
-              }`}
-            >
-              All
-            </button>
-            {Array.from({ length: 10 }, (_, index) => String(index)).map((digit) => (
+          {selected && ank && (
+            <div className="rounded-2xl border-2 border-[#c8952f] bg-[#fdfaf3] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-500">
+                    Ready to Publish
+                  </div>
+                  <div className="mt-1 flex items-center gap-3 font-serif">
+                    <span className="text-4xl font-black tracking-wider text-[#3a0a0c]">{selected}</span>
+                    <span className="text-2xl text-neutral-400">—</span>
+                    <span className="grid h-11 w-11 place-items-center rounded-full bg-[#3a0a0c] text-2xl font-black text-[#f7dc8e]">
+                      {ank}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPreview((v) => !v);
+                    setPreviewKey((v) => v + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#c8952f] bg-white px-3 py-2 text-xs font-semibold text-[#8a5a14]"
+                >
+                  <Play className="h-3.5 w-3.5" /> {showPreview ? "Hide" : "Preview"}
+                </button>
+              </div>
+
+              {!confirming ? (
+                <button
+                  type="button"
+                  disabled={!target}
+                  onClick={() => setConfirming(true)}
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#3a0a0c] px-4 py-3.5 text-sm font-bold tracking-wide text-[#f7e6c4] shadow-sm transition hover:bg-[#571417] disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" /> PUBLISH RESULT ({selected}-{ank})
+                </button>
+              ) : (
+                <div className="mt-4 rounded-xl border border-[#8a1a1f]/30 bg-white p-3.5">
+                  <p className="text-sm font-medium text-neutral-800">
+                    Send <strong>{selected}-{ank}</strong> to TV for{" "}
+                    <strong>{target ? formatIndiaTime(target.startsAt) : ""} IST</strong>?
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void publish()}
+                      className="rounded-xl bg-[#8a1a1f] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+                    >
+                      {busy ? "Publishing…" : "Confirm & Send"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirming(false)}
+                      className="rounded-xl border border-[#d8c9a8] bg-white px-4 py-3 text-sm font-semibold text-neutral-700"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!target && (
+                <p className="mt-2 text-xs text-red-700">No pending session available. Create one in Sessions.</p>
+              )}
+              {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+
+              {showPreview && (
+                <div className="mt-4 overflow-hidden rounded-xl bg-[#3a0a0c]">
+                  <ResultReveal key={`${selected}-${ank}-${previewKey}`} patti={selected} ank={ank} active />
+                </div>
+              )}
+            </div>
+          )}
+
+          <div>
+            <Label>Filter by Ank (0–9)</Label>
+            <div className="mt-2 grid grid-cols-6 gap-1.5 sm:grid-cols-11">
               <button
-                key={digit}
                 type="button"
-                onClick={() => setAnkFilter(ankFilter === digit ? null : digit)}
-                className={`h-8 w-8 rounded-md text-xs font-semibold ${
-                  ankFilter === digit ? "bg-[#3a0a0c] text-[#f7e6c4]" : "border border-[#e0d2b6] bg-white"
+                onClick={() => setAnkFilter(null)}
+                className={`h-10 rounded-lg text-xs font-bold ${
+                  ankFilter === null ? "bg-[#3a0a0c] text-[#f7e6c4]" : "border border-[#e0d2b6] bg-white"
                 }`}
               >
-                {digit}
+                All
+              </button>
+              {Array.from({ length: 10 }, (_, index) => String(index)).map((digit) => (
+                <button
+                  key={digit}
+                  type="button"
+                  onClick={() => setAnkFilter(ankFilter === digit ? null : digit)}
+                  className={`h-10 rounded-lg text-sm font-bold ${
+                    ankFilter === digit ? "bg-[#3a0a0c] text-[#f7e6c4]" : "border border-[#e0d2b6] bg-white"
+                  }`}
+                >
+                  {digit}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid max-h-[260px] grid-cols-4 gap-2 overflow-y-auto rounded-xl border border-[#f0e6d2] p-2.5 sm:grid-cols-6">
+            {options.map((patti) => (
+              <button
+                key={patti}
+                type="button"
+                onClick={() => {
+                  setSelected(patti);
+                  setQuery(patti);
+                  setConfirming(false);
+                }}
+                className={`rounded-lg py-2.5 font-serif text-base font-bold transition ${
+                  selected === patti ? "bg-[#3a0a0c] text-[#f7e6c4]" : "bg-[#fdfaf3] text-[#3a0a0c] hover:bg-[#f3e6cc]"
+                }`}
+              >
+                {patti}
               </button>
             ))}
-          </div>
-          <div className="mt-1.5 text-[11px] text-neutral-500">{options.length} Patti match</div>
-        </div>
-
-        <div className="mt-3 grid max-h-[280px] grid-cols-4 gap-1.5 overflow-y-auto rounded-lg border border-[#f0e6d2] p-2 sm:grid-cols-6">
-          {options.map((patti) => (
-            <button
-              key={patti}
-              type="button"
-              onClick={() => {
-                setSelected(patti);
-                setConfirming(false);
-              }}
-              className={`rounded-md px-2 py-1.5 font-serif text-sm font-bold ${
-                selected === patti ? "bg-[#3a0a0c] text-[#f7e6c4]" : "bg-[#fdfaf3] text-[#3a0a0c] hover:bg-[#f3e6cc]"
-              }`}
-            >
-              {patti}
-            </button>
-          ))}
-          {options.length === 0 && (
-            <div className="col-span-full py-6 text-center text-xs text-neutral-500">No Patti match.</div>
-          )}
-        </div>
-
-        {selected && (
-          <div className="mt-4 rounded-xl border border-[#e0d2b6] bg-[#fdfaf3] p-4">
-            <div className="text-[11px] uppercase tracking-[0.18em] text-neutral-500">Result preview</div>
-            <div className="mt-1 flex items-baseline gap-2 font-serif">
-              <span className="text-3xl font-black text-[#3a0a0c]">{selected}</span>
-              <span className="text-xl text-neutral-400">—</span>
-              <span className="text-2xl font-black text-[#8a5a14]">{ank}</span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setPreviewKey((value) => value + 1)}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#c8952f] px-3 py-2 text-xs font-semibold text-[#8a5a14]"
-              >
-                <Play className="h-3.5 w-3.5" /> Preview animation
-              </button>
-              <button
-                type="button"
-                disabled={!target}
-                onClick={() => setConfirming(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#3a0a0c] px-3 py-2 text-xs font-semibold text-[#f7e6c4] disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" /> Publish Official Open Result
-              </button>
-            </div>
-            {!target && (
-              <p className="mt-2 text-[11px] text-red-700">No pending session is available. Create one first.</p>
+            {options.length === 0 && (
+              <div className="col-span-full py-6 text-center text-xs text-neutral-500">No Patti match.</div>
             )}
-            {confirming && target && (
-              <div className="mt-3 rounded-lg border border-[#c8952f] bg-white p-3">
-                <p className="text-sm text-neutral-700">
-                  Publish <strong>{selected}-{ank}</strong> for session {shortSession(target)} at{" "}
-                  {formatIndiaTime(target.startsAt)}?
-                </p>
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void publish()}
-                    className="rounded-lg bg-[#8a1a1f] px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
-                  >
-                    {busy ? "Publishing…" : "Yes, publish"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(false)}
-                    className="rounded-lg border border-[#d8c9a8] px-3 py-2 text-xs"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-            {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
           </div>
-        )}
-      </Card>
-
-      <Card
-        title="Result and animation preview"
-        subtitle={`Session ${shortSession(target)} · ${target ? formatIndiaTime(target.startsAt) : "—"}`}
-      >
-        {selected && ank ? (
-          <div className="overflow-hidden rounded-xl bg-[#3a0a0c]">
-            <ResultReveal key={`${selected}-${ank}-${previewKey}`} patti={selected} ank={ank} active={previewKey > 0} />
-          </div>
-        ) : (
-          <div className="grid h-[306px] place-items-center rounded-xl border border-dashed border-[#e0d2b6] text-center text-sm text-neutral-500">
-            <div>
-              <Eye className="mx-auto mb-2 h-6 w-6 text-[#c8952f]" />
-              Select a Patti to preview the result.
-            </div>
-          </div>
-        )}
-        <div className="mt-4 rounded-lg bg-[#fdfaf3] p-3 text-[11px] leading-relaxed text-neutral-600">
-          Reveal order: <strong>1 → 12 → 123 → Ank {ank ?? "?"} → combined</strong>, about 700–1000 ms per stage.
-          The TV keeps the chakra spinning during the reveal and settles when the result is complete.
         </div>
       </Card>
     </div>
