@@ -9,8 +9,6 @@ import {
   Calendar,
   Clock,
   Maximize,
-  Play,
-  Square,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -70,26 +68,27 @@ export const broadcastLoader = async () => {
 
 export const broadcastHead = () => ({
   meta: [
-    { title: "Royal Zodiac — Live Open Result" },
+    { title: "राशि आधारित स्टारलाइन — Live Open Result" },
     {
       name: "description",
       content:
-        "Watch Royal Zodiac's premium live open-result broadcast with animated Patti and Ank reveals.",
+        "राशि आधारित स्टारलाइन लाइव ओपन रिजल्ट ब्रॉडकास्ट।",
     },
-    { property: "og:title", content: "Royal Zodiac — Live Open Result" },
+    { property: "og:title", content: "राशि आधारित स्टारलाइन — Live Open Result" },
     {
       property: "og:description",
       content:
-        "A cinematic Royal Zodiac live broadcast with a golden digit-by-digit result reveal.",
+        "राशि आधारित स्टारलाइन लाइव ओपन रिजल्ट ब्रॉडकास्ट।",
     },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ],
   links: [
     { rel: "preconnect", href: "https://fonts.googleapis.com" },
+    { rel: "preload", as: "image", href: "/chakra-spin.png" },
     {
       rel: "stylesheet",
-      href: "https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700;900&family=Marcellus&display=swap",
+      href: "https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700;900&family=Marcellus&family=Noto+Sans+Devanagari:wght@600;700;900&display=swap",
     },
   ],
 });
@@ -182,35 +181,6 @@ function useIdleControls() {
   }, []);
 
   return visible;
-}
-
-/**
- * Unhurried continuous test animation loop triggered by TEST ANIMATION button.
- */
-function useTestBroadcastLoop(enabled: boolean, resultCount: number) {
-  const [phase, setPhase] = useState<BroadcastPhase>("reveal");
-  const [resultIndex, setResultIndex] = useState(0);
-
-  useEffect(() => {
-    if (!enabled) {
-      setPhase("reveal");
-      return;
-    }
-    if (phase === "complete") {
-      const timer = setTimeout(() => {
-        setResultIndex((value) => (value + 1) % resultCount);
-        setPhase("reveal");
-      }, 6_000);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [enabled, phase, resultCount]);
-
-  return {
-    phase,
-    resultIndex,
-    completeRevealNow: () => setPhase("complete"),
-  };
 }
 
 /**
@@ -551,11 +521,13 @@ function GoldenWheel({
         }}
       />
 
-      {/* Pure centered PNG Zodiac Chakra */}
+      {/* Pure centered PNG Zodiac Chakra — eager & preloaded */}
       <img
         ref={artworkRef}
         src={artworkSrc}
         alt="Zodiac Chakra"
+        loading="eager"
+        decoding="sync"
         className="h-full w-full object-contain drop-shadow-[0_24px_60px_rgba(0,0,0,0.78)] will-change-transform"
       />
 
@@ -819,8 +791,6 @@ function TvFocusableButton({
 
 function TvControlsBar({
   visible,
-  testingAnimation,
-  onToggleTest,
   onFullscreen,
   muted,
   onToggleSound,
@@ -830,8 +800,6 @@ function TvControlsBar({
   className = "",
 }: {
   visible: boolean;
-  testingAnimation: boolean;
-  onToggleTest: () => void;
   onFullscreen: () => void;
   muted?: boolean;
   onToggleSound?: () => void;
@@ -843,12 +811,12 @@ function TvControlsBar({
   const { ref, focusKey, focusSelf } = useFocusable({
     focusKey: "TV_CONTROLS",
     trackChildren: true,
-    preferredChildFocusKey: "TV_TEST_BTN",
+    preferredChildFocusKey: showAudio ? "TV_SOUND_BTN" : "TV_FULLSCREEN_BTN",
   });
 
   useEffect(() => {
     focusSelf();
-  }, [focusSelf, showAudio, testingAnimation]);
+  }, [focusSelf, showAudio]);
 
   return (
     <FocusContext.Provider value={focusKey}>
@@ -858,23 +826,6 @@ function TvControlsBar({
           visible ? "opacity-100" : "pointer-events-none opacity-0"
         } ${className}`}
       >
-        <TvFocusableButton
-          focusKey="TV_TEST_BTN"
-          onPress={onToggleTest}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold tracking-[0.16em] ${
-            testingAnimation ? "bg-destructive text-ivory" : "gold-border text-gold hover:brightness-125"
-          }`}
-        >
-          {testingAnimation ? (
-            <>
-              <Square className="h-3.5 w-3.5 fill-current" /> EXIT TEST
-            </>
-          ) : (
-            <>
-              <Play className="h-3.5 w-3.5 fill-current" /> TEST ANIMATION
-            </>
-          )}
-        </TvFocusableButton>
         {showAudio && onToggleSound && (
           <TvFocusableButton
             focusKey="TV_SOUND_BTN"

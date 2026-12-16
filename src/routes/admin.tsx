@@ -74,7 +74,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       <header className="border-b border-[#e6d9bf] bg-[#3a0a0c] text-[#f7e6c4]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div>
-            <div className="font-serif text-xl font-bold tracking-[0.18em]">ROYAL ZODIAC</div>
+            <div className="font-serif text-xl font-bold tracking-[0.06em]">राशि आधारित स्टारलाइन</div>
             <div className="text-[11px] tracking-[0.3em] text-[#d9b673]">ADMIN DASHBOARD</div>
           </div>
           <Link

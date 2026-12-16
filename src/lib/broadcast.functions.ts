@@ -20,7 +20,7 @@ const PENDING_RETENTION_MS = 6 * 60 * 60 * 1000;
 const MAX_ARTWORK_CHARS = 2_500_000;
 
 export const DEFAULT_SETTINGS: DisplaySettings = {
-  brandName: "ROYAL ZODIAC",
+  brandName: "राशि आधारित स्टारलाइन",
   logoUrl: null,
   chakraUrl: null,
   animationSpeed: 3,
