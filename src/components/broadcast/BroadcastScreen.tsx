@@ -871,9 +871,9 @@ export function BroadcastScreen() {
   const { data: liveState } = useQuery<BroadcastState | null>({
     queryKey: ["broadcast-state"],
     queryFn: () => getBroadcastState(),
-    staleTime: 2_000,
+    staleTime: 1_500,
     refetchOnMount: "always",
-    refetchInterval: 20_000,
+    refetchInterval: 3_000,
     retry: 1,
   });
 
@@ -886,14 +886,11 @@ export function BroadcastScreen() {
   );
 
   const official = useOfficialBroadcast(liveState ?? undefined, now);
-  const [testingAnimation, setTestingAnimation] = useState(false);
-  const testLoop = useTestBroadcastLoop(testingAnimation, RESULTS.length);
-
-  const live = !testingAnimation && Boolean(liveState);
-  const phase = testingAnimation ? testLoop.phase : official.phase;
-  const countdownProgress = testingAnimation ? 0 : official.countdownProgress;
-  const remaining = testingAnimation ? 0 : official.remaining;
-  const resultIndex = testingAnimation ? testLoop.resultIndex : official.resultRunId;
+  const live = Boolean(liveState);
+  const phase = official.phase;
+  const countdownProgress = official.countdownProgress;
+  const remaining = official.remaining;
+  const resultIndex = official.resultRunId;
 
   const {
     muted,
@@ -907,10 +904,9 @@ export function BroadcastScreen() {
     playRevealStage,
   } = useBroadcastSound(phase, remaining);
 
-  const [demoPatti, demoAnk] = (RESULTS[testLoop.resultIndex] ?? "000-0").split("-");
   const activeSession = live ? (official.displayResult ?? official.history[0] ?? null) : null;
-  const patti = activeSession?.officialPatti ?? demoPatti ?? "000";
-  const ank = activeSession?.officialAnk ?? demoAnk ?? "0";
+  const patti = activeSession?.officialPatti ?? "000";
+  const ank = activeSession?.officialAnk ?? "0";
   const history = live ? official.history : [];
   const upcomingSession = live ? (official.nextSession ?? official.upcomingSession) : null;
 
@@ -922,7 +918,7 @@ export function BroadcastScreen() {
     liveState?.settings.logoUrl && /^(https?:|data:image\/)/.test(liveState.settings.logoUrl)
       ? liveState.settings.logoUrl
       : null;
-  const brandName = liveState?.settings.brandName?.trim() || "ROYAL ZODIAC";
+  const brandName = liveState?.settings.brandName?.trim() || "राशि आधारित स्टारलाइन";
   const speedFactor = Math.min(2, Math.max(0.4, (liveState?.settings.animationSpeed ?? 3) / 3));
 
   const customVideo = liveState?.settings.youtubeUrl ?? null;
@@ -933,7 +929,7 @@ export function BroadcastScreen() {
   const clipDurationMs = Math.max(15, liveState?.settings.videoDurationSeconds ?? 60) * 1000;
 
   useEffect(() => {
-    if (hasCustomVideo || testingAnimation) return;
+    if (hasCustomVideo) return;
     const timer = setInterval(() => {
       setRandomVideoIndex((current) => {
         if (SUGGESTED_VIDEOS.length <= 1) return 0;
@@ -943,10 +939,10 @@ export function BroadcastScreen() {
       });
     }, clipDurationMs);
     return () => clearInterval(timer);
-  }, [clipDurationMs, hasCustomVideo, testingAnimation]);
+  }, [clipDurationMs, hasCustomVideo]);
 
   const videoSource = hasCustomVideo ? customVideo! : getSuggestedVideoUrl(randomVideoIndex);
-  const showFullScreenYouTube = !testingAnimation && phase === "idle" && Boolean(videoSource);
+  const showFullScreenYouTube = phase === "idle" && Boolean(videoSource);
 
   const currentSession = activeSession ?? (live ? official.upcomingSession : null);
   const sessionLabel = currentSession ? `#${currentSession.id.slice(0, 4).toUpperCase()}` : "#0248";
@@ -956,15 +952,14 @@ export function BroadcastScreen() {
       : remaining;
   const nextDrawCountdown = formatCountdown(nextDrawSeconds);
 
-  const revealRunKey = `${activeSession?.id ?? "test"}-${resultIndex}`;
+  const revealRunKey = `${activeSession?.id ?? "live"}-${resultIndex}`;
   const choreography = useSpinRevealChoreography(phase === "reveal", revealRunKey, {
     onSpinStart: playSpinStart,
     onWheelStop: playWheelStop,
     onDigitOpen: playDigitOpen,
     onCoinShower: playCoinShower,
     onComplete: () => {
-      if (testingAnimation) testLoop.completeRevealNow();
-      else if (live) official.handleFinalReveal();
+      if (live) official.handleFinalReveal();
     },
   });
 
@@ -1014,31 +1009,6 @@ export function BroadcastScreen() {
     };
   }, [showFullScreenYouTube, embedUrl]);
 
-  // PURE FULL-SCREEN YOUTUBE MODE (no controls, auto-starts immediately, just video on TV)
-  if (showFullScreenYouTube && embedUrl) {
-    return (
-      <div className="fixed inset-0 overflow-hidden bg-black">
-        <iframe
-          ref={ytIframeRef}
-          key={embedUrl}
-          src={embedUrl}
-          title="Royal Zodiac TV"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowFullScreen
-          className="pointer-events-none h-full w-full scale-[1.01] border-0"
-        />
-        {/* Subtle auto-hiding corner controls with TV D-pad spatial navigation */}
-        <TvControlsBar
-          visible={controlsVisible}
-          testingAnimation={testingAnimation}
-          onToggleTest={() => setTestingAnimation((v) => !v)}
-          onFullscreen={toggleFullscreen}
-          className="fixed right-4 top-4 z-50"
-        />
-      </div>
-    );
-  }
-
   if (portrait) {
     return (
       <div
@@ -1051,10 +1021,24 @@ export function BroadcastScreen() {
           muted
           loop
           playsInline
+          preload="auto"
           className="pointer-events-none fixed inset-0 h-full w-full object-cover"
         />
         <div className="pointer-events-none fixed inset-0 bg-[#1a0406]/55" />
         <CoinShower active={showCoins} />
+        {showFullScreenYouTube && embedUrl && (
+          <div className="fixed inset-0 z-40 overflow-hidden bg-black">
+            <iframe
+              ref={ytIframeRef}
+              key={embedUrl}
+              src={embedUrl}
+              title={brandName}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="pointer-events-none h-full w-full scale-[1.01] border-0"
+            />
+          </div>
+        )}
         <main className="relative mx-auto flex w-full max-w-[720px] flex-col gap-4 p-3 pb-8">
           <Panel>
             <div className="px-4 py-3">
@@ -1067,13 +1051,6 @@ export function BroadcastScreen() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTestingAnimation((v) => !v)}
-                    className="rounded-lg gold-border px-2.5 py-1.5 text-[10px] font-bold tracking-wider text-gold"
-                  >
-                    {testingAnimation ? "EXIT TEST" : "TEST"}
-                  </button>
                   <button
                     type="button"
                     aria-label={muted ? "Enable sound" : "Mute sound"}
@@ -1145,13 +1122,14 @@ export function BroadcastScreen() {
           transformOrigin: "center center",
         }}
       >
-        {/* FULL-SCREEN BACKGROUND VIDEO: bg.mp4 */}
+        {/* PRELOADED BACKGROUND VIDEO: always mounted so it never stalls when switching from YouTube */}
         <video
           src="/bg.mp4"
           autoPlay
           muted
           loop
           playsInline
+          preload="auto"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
         <div
@@ -1164,7 +1142,7 @@ export function BroadcastScreen() {
         <CoinShower active={showCoins} />
         <div className="pointer-events-none absolute inset-3 rounded-3xl border-2 border-gold/60 shadow-[inset_0_0_60px_rgba(243,210,122,.2)]" />
 
-        {/* SLEEK BROADCAST HEADER (no settings/clutter) */}
+        {/* SLEEK BROADCAST HEADER */}
         <header className="absolute left-8 right-8 top-6 z-30 h-[92px]">
           <Panel className="h-full">
             <div className="flex h-full items-center justify-between px-8">
@@ -1173,14 +1151,19 @@ export function BroadcastScreen() {
                   <img
                     src={logoSrc ?? chakraSrc}
                     alt=""
+                    loading="eager"
+                    decoding="sync"
                     className={`h-[58px] w-[58px] rounded-full object-cover ${logoSrc ? "" : "rz-spin-slow"}`}
                   />
                 </div>
                 <div>
-                  <div className="gold-text font-display text-[38px] font-black leading-none tracking-wider drop-shadow-[0_2px_0_rgba(0,0,0,.4)]">
+                  <div
+                    className="gold-text text-[38px] font-black leading-tight tracking-wide drop-shadow-[0_2px_0_rgba(0,0,0,.4)]"
+                    style={{ fontFamily: "'Noto Sans Devanagari', 'Cinzel Decorative', serif" }}
+                  >
                     {brandName}
                   </div>
-                  <div className="mt-1 font-serif text-[13px] tracking-[0.4em] text-champagne/80">
+                  <div className="mt-0.5 font-serif text-[13px] tracking-[0.4em] text-champagne/80">
                     SESSION {sessionLabel}
                   </div>
                 </div>
@@ -1196,42 +1179,21 @@ export function BroadcastScreen() {
                   </div>
                   <div className="gold-text font-serif text-[28px] font-bold leading-tight tabular-nums">{clock}</div>
                 </div>
-                {!testingAnimation && (
-                  <>
-                    <div className="h-11 w-px bg-gold/40" />
-                    <div
-                      className={`rounded-xl px-4 py-1.5 text-center gold-border ${phase === "countdown" ? "rz-countdown-active" : ""}`}
-                    >
-                      <div className="text-[10px] tracking-[0.26em] text-champagne/80">NEXT DRAW</div>
-                      <div className="gold-text font-serif text-[28px] font-black leading-none tabular-nums">
-                        {nextDrawCountdown.formatted}
-                      </div>
-                    </div>
-                  </>
-                )}
+                <div className="h-11 w-px bg-gold/40" />
+                <div
+                  className={`rounded-xl px-4 py-1.5 text-center gold-border ${phase === "countdown" ? "rz-countdown-active" : ""}`}
+                >
+                  <div className="text-[10px] tracking-[0.26em] text-champagne/80">NEXT DRAW</div>
+                  <div className="gold-text font-serif text-[28px] font-black leading-none tabular-nums">
+                    {nextDrawCountdown.formatted}
+                  </div>
+                </div>
               </div>
             </div>
           </Panel>
         </header>
 
-        {/* AUTO-HIDING CORNER CONTROLS WITH TV D-PAD SPATIAL NAVIGATION */}
-        <TvControlsBar
-          visible={controlsVisible}
-          testingAnimation={testingAnimation}
-          onToggleTest={() => setTestingAnimation((v) => !v)}
-          onFullscreen={toggleFullscreen}
-          showAudio
-          muted={muted}
-          onToggleSound={() => void toggleSound()}
-          volume={volume}
-          onVolumeChange={(next) => {
-            setVolume(next);
-            if (muted && next > 0) void toggleSound();
-          }}
-          className="fixed right-10 bottom-8 z-50"
-        />
-
-        {/* FULL-HEIGHT MAIN STAGE */}
+        {/* FULL-HEIGHT MAIN STAGE (stays mounted behind YouTube so chakra-spin.png is preloaded) */}
         <main className="absolute left-8 right-8 top-[136px] bottom-8">
           <GoldenWheel
             phase={phase}
@@ -1266,6 +1228,36 @@ export function BroadcastScreen() {
             />
           </aside>
         </main>
+
+        {/* FULL-SCREEN YOUTUBE OVERLAY (unmounts instantly when result is uploaded or countdown starts) */}
+        {showFullScreenYouTube && embedUrl && (
+          <div className="absolute inset-0 z-40 overflow-hidden bg-black">
+            <iframe
+              ref={ytIframeRef}
+              key={embedUrl}
+              src={embedUrl}
+              title={brandName}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="pointer-events-none h-full w-full scale-[1.01] border-0"
+            />
+          </div>
+        )}
+
+        {/* AUTO-HIDING CORNER CONTROLS WITH TV D-PAD SPATIAL NAVIGATION */}
+        <TvControlsBar
+          visible={controlsVisible}
+          onFullscreen={toggleFullscreen}
+          showAudio={!showFullScreenYouTube}
+          muted={muted}
+          onToggleSound={() => void toggleSound()}
+          volume={volume}
+          onVolumeChange={(next) => {
+            setVolume(next);
+            if (muted && next > 0) void toggleSound();
+          }}
+          className="fixed right-10 bottom-8 z-50"
+        />
       </div>
     </div>
   );
